@@ -6,11 +6,24 @@ import {
   type CopperScan,
   type FitRect,
   type NormPoint,
+  type SourceRect,
   type SpikeTip,
 } from '../vision/copper';
+import { analyzeQuality, qualityIssues, type PhotoQuality, type QualityMetrics } from '../vision/quality';
 
 export type CameraPhase = 'idle' | 'requesting' | 'processing' | 'live' | 'scan' | 'guide' | 'error';
 export type CameraTool = 'long' | 'gap';
+
+export const CAMERA_ZOOM_MIN = 1;
+export const CAMERA_ZOOM_MAX = 3;
+export const CAMERA_ZOOM_STEP = 0.5;
+
+const LIVE_ANALYSIS_SIZE = 320;
+/** Copper radius relative to the longer analysis side; the detector saturates near 0.064. */
+const LIVE_MIN_COPPER_RADIUS = 0.055;
+const LIVE_OFF_CENTER = 0.33;
+
+type LiveHintState = 'search' | 'ok' | 'warn' | 'tip';
 
 export interface ScanPoint {
   x: number;
@@ -26,6 +39,7 @@ export interface ScanData {
   srcW: number;
   srcH: number;
   result: CopperScan;
+  quality: PhotoQuality;
   chosenTip: ScanPoint | null;
   chosenLabel: string;
   gapPoint: NormPoint | null;
@@ -37,6 +51,7 @@ export interface CameraCallbacks {
   onScan: (scan: ScanData | null) => void;
   onTool: (tool: CameraTool) => void;
   onLive: (result: CopperScan | null) => void;
+  onZoom: (zoom: number) => void;
 }
 
 const delay = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -88,6 +103,12 @@ export class CameraController {
   tool: CameraTool = 'long';
   scan: ScanData | null = null;
   liveResult: CopperScan | null = null;
+  private zoomValue = 1;
+  private liveCropRect: SourceRect | null = null;
+  private liveQualityAvg: QualityMetrics | null = null;
+  private liveHintKey = '';
+  private liveHintPendingKey = '';
+  private liveHintPendingCount = 0;
   private smoothCenter: NormPoint | null = null;
   private smoothRadius = 0;
 
@@ -170,6 +191,9 @@ export class CameraController {
 
   async startCamera(flip = false): Promise<void> {
     if (flip) this.facingMode = this.facingMode === 'environment' ? 'user' : 'environment';
+    this.zoomValue = CAMERA_ZOOM_MIN;
+    this.cb.onZoom(this.zoomValue);
+    this.resetLiveFeedback();
     const token = ++this.startToken;
     this.scanToken++;
     this.cancelAnim();
@@ -259,6 +283,7 @@ export class CameraController {
     this.stopTracks();
     this.liveResult = null;
     this.smoothCenter = null;
+    this.resetLiveFeedback();
     if (this.phase === 'live' || this.phase === 'requesting') {
       this.setPhase('idle');
     } else {
@@ -274,8 +299,68 @@ export class CameraController {
       this.scanToken++;
       this.liveResult = null;
       this.smoothCenter = null;
+      this.resetLiveFeedback();
       this.setPhase('idle');
     }
+  }
+
+  zoomIn(): void {
+    this.setZoom(this.zoomValue + CAMERA_ZOOM_STEP);
+  }
+
+  zoomOut(): void {
+    this.setZoom(this.zoomValue - CAMERA_ZOOM_STEP);
+  }
+
+  resetZoom(): void {
+    this.setZoom(CAMERA_ZOOM_MIN);
+  }
+
+  private setZoom(next: number): void {
+    if (this.phase !== 'live') return;
+    const steps = Math.round(next / CAMERA_ZOOM_STEP);
+    const clamped = Math.max(CAMERA_ZOOM_MIN, Math.min(CAMERA_ZOOM_MAX, steps * CAMERA_ZOOM_STEP));
+    if (clamped === this.zoomValue) return;
+    this.zoomValue = clamped;
+    this.applyVideoTransform();
+    // Coordinates from the previous zoom level no longer match the new crop.
+    this.liveResult = null;
+    this.liveCropRect = null;
+    this.liveQualityAvg = null;
+    this.liveHintKey = '';
+    this.liveHintPendingKey = '';
+    this.liveHintPendingCount = 0;
+    this.smoothCenter = null;
+    this.smoothRadius = 0;
+    this.redraw();
+    this.cb.onZoom(this.zoomValue);
+  }
+
+  private applyVideoTransform(): void {
+    this.video.style.transform = this.phase === 'live' && this.zoomValue > 1 ? `scale(${this.zoomValue})` : '';
+  }
+
+  private resetLiveFeedback(): void {
+    this.liveCropRect = null;
+    this.liveQualityAvg = null;
+    this.liveHintKey = '';
+    this.liveHintPendingKey = '';
+    this.liveHintPendingCount = 0;
+  }
+
+  /** Source rectangle that is visible in the viewport (object-fit: cover) at the current zoom. */
+  private computeLiveCrop(vw: number, vh: number): SourceRect {
+    const rect = this.viewport.getBoundingClientRect();
+    const boxW = rect.width > 0 ? rect.width : vw;
+    const boxH = rect.height > 0 ? rect.height : vh;
+    const fit = fitRect(vw, vh, boxW, boxH, 'cover');
+    // `fit.w/h` describe the scaled video, not the window: the visible source
+    // size is the viewport size divided by the cover scale.
+    const visibleW = fit.scale > 0 ? Math.min(vw, boxW / fit.scale) : vw;
+    const visibleH = fit.scale > 0 ? Math.min(vh, boxH / fit.scale) : vh;
+    const w = Math.max(1, visibleW / this.zoomValue);
+    const h = Math.max(1, visibleH / this.zoomValue);
+    return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
   }
 
   private stopTracks(): void {
@@ -308,8 +393,12 @@ export class CameraController {
       const vw = this.video.videoWidth;
       const vh = this.video.videoHeight;
       if (vw > 0 && vh > 0 && this.video.readyState >= 2) {
-        const res = analyzeCopper(this.video, vw, vh, 300);
+        const crop = this.computeLiveCrop(vw, vh);
+        this.liveCropRect = crop;
+        const res = analyzeCopper(this.video, vw, vh, LIVE_ANALYSIS_SIZE, crop);
         this.liveResult = res;
+        const rawQuality = analyzeQuality(this.video, vw, vh, { copper: res, crop, maxDim: LIVE_ANALYSIS_SIZE });
+        const quality = this.smoothLiveQuality(rawQuality);
         if (res.found && res.center) {
           if (!this.smoothCenter) {
             this.smoothCenter = { ...res.center };
@@ -322,7 +411,7 @@ export class CameraController {
         } else {
           this.smoothCenter = null;
         }
-        this.applyHintForLive(res);
+        this.applyHintForLive(res, quality);
         this.cb.onLive(res);
         this.redraw();
       }
@@ -330,15 +419,84 @@ export class CameraController {
     }, 300);
   }
 
-  private applyHintForLive(res: CopperScan | null): void {
-    if (this.phase !== 'live') return;
-    if (res && res.found) {
-      this.hintText.textContent = 'Kupfer erkannt – halte den Käfig ruhig';
-      this.hintEl.dataset.state = 'ok';
+  private smoothLiveQuality(q: QualityMetrics): QualityMetrics {
+    if (!this.liveQualityAvg) {
+      this.liveQualityAvg = { sharpness: q.sharpness, glare: q.glare, brightness: q.brightness };
     } else {
-      this.hintText.textContent = 'Suche Kupfer im Bild …';
-      this.hintEl.dataset.state = 'search';
+      const k = 0.5;
+      this.liveQualityAvg.sharpness += (q.sharpness - this.liveQualityAvg.sharpness) * k;
+      this.liveQualityAvg.glare += (q.glare - this.liveQualityAvg.glare) * k;
+      this.liveQualityAvg.brightness += (q.brightness - this.liveQualityAvg.brightness) * k;
     }
+    return { ...this.liveQualityAvg };
+  }
+
+  private applyHintForLive(res: CopperScan | null, quality: QualityMetrics | null): void {
+    if (this.phase !== 'live') return;
+    if (!quality) {
+      this.setLiveHint('search', 'Suche Kupfer im Bild …', 'search');
+      return;
+    }
+    const found = Boolean(res && res.found && res.center);
+    // Without a copper ball there is nothing meaningful to judge sharpness on.
+    const issues = qualityIssues(quality, found).filter((issue) => found || issue !== 'blur');
+    let key = 'ready';
+    let text = 'Bereit – jetzt Scan aufnehmen';
+    let state: LiveHintState = 'ok';
+    if (issues.includes('glare')) {
+      key = 'glare';
+      text = 'Licht spiegelt – Kamera leicht drehen';
+      state = 'warn';
+    } else if (issues.includes('dark')) {
+      // Low light comes before sharpness: dim frames are often soft too.
+      key = 'dark';
+      text = 'Zu dunkel – mehr Licht auf das Kupfer';
+      state = 'warn';
+    } else if (issues.includes('blur')) {
+      key = 'blur';
+      text = 'Zu unscharf – halte das Handy ruhig';
+      state = 'warn';
+    } else if (!found || !res || !res.center) {
+      key = 'search';
+      text = 'Kupfer suchen – Käfig ins Bild halten';
+      state = 'search';
+    } else {
+      const maxSide = Math.max(res.width, res.height) || 1;
+      const radiusShare = (res.radius * res.width) / maxSide;
+      if (radiusShare < LIVE_MIN_COPPER_RADIUS) {
+        if (this.zoomValue >= CAMERA_ZOOM_MAX) {
+          key = 'closer';
+          text = 'Kupfer ist klein – geh näher an den Käfig';
+        } else {
+          key = 'small';
+          text = 'Kupfer ist klein – mit + heranzoomen';
+        }
+        state = 'tip';
+      } else if (
+        Math.abs(res.center.x - 0.5) > LIVE_OFF_CENTER ||
+        Math.abs(res.center.y - 0.5) > LIVE_OFF_CENTER
+      ) {
+        key = 'offcenter';
+        text = 'Kugel mittig halten';
+        state = 'tip';
+      }
+    }
+    this.setLiveHint(key, text, state);
+  }
+
+  /** Change the live hint only when the same suggestion holds for two frames in a row. */
+  private setLiveHint(key: string, text: string, state: LiveHintState): void {
+    if (key !== this.liveHintPendingKey) {
+      this.liveHintPendingKey = key;
+      this.liveHintPendingCount = 1;
+    } else {
+      this.liveHintPendingCount++;
+    }
+    if (key === this.liveHintKey) return;
+    if (this.liveHintKey !== '' && this.liveHintPendingCount < 2) return;
+    this.liveHintKey = key;
+    this.hintText.textContent = text;
+    this.hintEl.dataset.state = state;
   }
 
   // -------------------------------------------------------------------------
@@ -346,21 +504,24 @@ export class CameraController {
   // -------------------------------------------------------------------------
 
   async capture(): Promise<void> {
-    if (this.phase !== 'live' || !this.video.videoWidth) return;
     const vw = this.video.videoWidth;
     const vh = this.video.videoHeight;
+    if (this.phase !== 'live' || !vw || !vh) return;
+    // Capture exactly the visible part of the preview, including the digital zoom.
+    const crop = this.computeLiveCrop(vw, vh);
     const maxSide = 1400;
-    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    const scale = Math.min(1, maxSide / Math.max(crop.w, crop.h));
     const c = document.createElement('canvas');
-    c.width = Math.round(vw * scale);
-    c.height = Math.round(vh * scale);
+    c.width = Math.max(1, Math.round(crop.w * scale));
+    c.height = Math.max(1, Math.round(crop.h * scale));
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.drawImage(this.video, 0, 0, c.width, c.height);
+    ctx.drawImage(this.video, crop.x, crop.y, crop.w, crop.h, 0, 0, c.width, c.height);
     const dataUrl = c.toDataURL('image/jpeg', 0.9);
     this.startToken++;
     this.stopTracks();
     this.liveResult = null;
+    this.resetLiveFeedback();
     await this.prepareScan(dataUrl, 'Kamera-Foto');
   }
 
@@ -398,6 +559,8 @@ export class CameraController {
     this.cancelAnim();
     this.stopTracks();
     this.liveResult = null;
+    this.smoothCenter = null;
+    this.resetLiveFeedback();
     this.errorMessage = null;
     this.setPhase('processing');
     this.loadingText.textContent = 'Foto wird ausgewertet …';
@@ -413,6 +576,7 @@ export class CameraController {
     if (token !== this.scanToken || this.disposed) return;
 
     const result = analyzeCopper(img, img.naturalWidth, img.naturalHeight, 560);
+    const quality = analyzeQuality(img, img.naturalWidth, img.naturalHeight, { copper: result, maxDim: 560 });
     let chosenTip: ScanPoint | null = null;
     let chosenLabel = 'Noch nicht gesetzt';
     if (result.found && result.tips.length > 0) {
@@ -426,6 +590,7 @@ export class CameraController {
       srcW: img.naturalWidth,
       srcH: img.naturalHeight,
       result,
+      quality,
       chosenTip,
       chosenLabel,
       gapPoint: null,
@@ -585,6 +750,7 @@ export class CameraController {
     show(this.liveControls, p === 'live');
     show(this.scanControls, p === 'scan');
     this.video.hidden = p !== 'live';
+    this.applyVideoTransform();
     this.scanImg.hidden = !(p === 'scan' || p === 'guide');
     this.overlay.style.pointerEvents = p === 'scan' ? 'auto' : 'none';
     this.overlay.style.opacity = p === 'scan' || p === 'guide' || p === 'live' ? '1' : '0';
@@ -980,7 +1146,8 @@ export class CameraController {
     if (!res) return;
     const vw = this.video.videoWidth || 16;
     const vh = this.video.videoHeight || 9;
-    const fit = fitRect(vw, vh, w, h, 'cover');
+    const crop = this.liveCropRect;
+    const fit = fitRect(crop ? crop.w : vw, crop ? crop.h : vh, w, h, 'cover');
     const center = this.smoothCenter || (res.found ? res.center : null);
     const teal = '111, 233, 214';
     const copper = '255, 170, 118';

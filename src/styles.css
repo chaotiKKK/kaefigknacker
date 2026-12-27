@@ -1492,6 +1492,9 @@ input:focus-visible {
 #cam-video {
   object-fit: cover;
   background: #000;
+  transform-origin: 50% 50%;
+  transition: transform 0.16s var(--ease-out);
+  will-change: transform;
 }
 
 .cam-media--scan {
@@ -1835,13 +1838,24 @@ input:focus-visible {
   animation: pulseDot 1.3s ease-in-out infinite;
 }
 
+.cam-hint[data-state='warn'] {
+  border-color: rgba(255, 196, 107, 0.4);
+  background: rgba(36, 26, 10, 0.88);
+  color: #ffe9c7;
+}
+
+.cam-hint[data-state='warn'] .cam-hint-dot {
+  background: #ffc46b;
+  box-shadow: 0 0 10px rgba(255, 196, 107, 0.8);
+}
+
 .cam-hint.is-flash {
   background: rgba(66, 31, 17, 0.92);
   border-color: rgba(230, 149, 102, 0.6);
 }
 
 .cam-viewport[data-mode='live'] .cam-hint {
-  display: none;
+  max-width: calc(100% - 156px);
 }
 
 .cam-live-chip {
@@ -1982,6 +1996,72 @@ input:focus-visible {
   background: rgba(30, 38, 39, 0.85);
   border-color: rgba(255, 255, 255, 0.28);
   transform: translateY(-1px);
+}
+
+.cam-live-controls {
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+}
+
+.cam-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+}
+
+.cam-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 12, 13, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.8);
+}
+
+.cam-zoom-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.cam-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cam-zoom-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.cam-zoom-value {
+  min-width: 58px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: background 0.2s;
+}
+
+.cam-zoom-value:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .cam-scan-controls {
@@ -2144,6 +2224,46 @@ input:focus-visible {
 .inline-note .icon {
   color: var(--teal);
   margin-top: 2px;
+}
+
+.quality-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 196, 107, 0.28);
+  background: rgba(255, 196, 107, 0.07);
+}
+
+.quality-warning-ico {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(255, 196, 107, 0.12);
+  color: #ffd28a;
+}
+
+.quality-warning-body {
+  min-width: 0;
+}
+
+.quality-warning-body b {
+  display: block;
+  color: #ffe6bd;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.quality-warning-body p {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 12.3px;
+  line-height: 1.5;
 }
 
 .waiting-card {
@@ -3192,7 +3312,23 @@ input:focus-visible {
 
   .cam-live-controls {
     padding: 14px 16px 14px;
+    gap: 10px;
+  }
+
+  .cam-live-row {
     gap: 18px;
+  }
+
+  .cam-zoom-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
+  }
+
+  .cam-zoom-value {
+    height: 34px;
+    min-width: 54px;
+    font-size: 11.5px;
   }
 
   .cam-shutter-ring {

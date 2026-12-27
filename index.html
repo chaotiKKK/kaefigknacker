@@ -230,16 +230,23 @@
                   <button class="link-btn" type="button" data-tab-go="solve">Ohne Kamera lösen →</button>
                 </div>
 
-                <div class="cam-hint" id="cam-hint" hidden><span class="cam-hint-dot"></span><span id="cam-hint-text"></span></div>
+                <div class="cam-hint" id="cam-hint" role="status" aria-live="polite" hidden><span class="cam-hint-dot"></span><span id="cam-hint-text"></span></div>
                 <div class="cam-live-chip" id="cam-live-chip" hidden><span class="live-dot"></span><span id="cam-live-chip-text">Suche Kupfer</span></div>
 
                 <div class="cam-controls cam-live-controls" id="cam-live-controls" hidden>
-                  <button class="cam-round-btn" type="button" data-cam-action="flip" title="Kamera wechseln" aria-label="Kamera wechseln"><span data-icon="switch"></span></button>
-                  <button class="cam-shutter" type="button" data-cam-action="capture" aria-label="Scan aufnehmen">
-                    <span class="cam-shutter-ring"><span data-icon="scan" data-icon-size="24"></span></span>
-                    <span class="cam-shutter-label">Scan aufnehmen</span>
-                  </button>
-                  <button class="cam-round-btn" type="button" data-cam-action="stop" title="Kamera stoppen" aria-label="Kamera stoppen"><span data-icon="x"></span></button>
+                  <div class="cam-zoom" id="cam-zoom" role="group" aria-label="Digitaler Zoom">
+                    <button class="cam-zoom-btn" type="button" id="cam-zoom-out" data-cam-action="zoom-out" title="Herauszoomen" aria-label="Herauszoomen">−</button>
+                    <button class="cam-zoom-value" type="button" id="cam-zoom-value" data-cam-action="zoom-reset" title="Zoom zurücksetzen" aria-label="Zoom zurücksetzen, aktuell 1,0-fach">1,0×</button>
+                    <button class="cam-zoom-btn" type="button" id="cam-zoom-in" data-cam-action="zoom-in" title="Hineinzoomen" aria-label="Hineinzoomen">+</button>
+                  </div>
+                  <div class="cam-live-row">
+                    <button class="cam-round-btn" type="button" data-cam-action="flip" title="Kamera wechseln" aria-label="Kamera wechseln"><span data-icon="switch"></span></button>
+                    <button class="cam-shutter" type="button" data-cam-action="capture" aria-label="Scan aufnehmen">
+                      <span class="cam-shutter-ring"><span data-icon="scan" data-icon-size="24"></span></span>
+                      <span class="cam-shutter-label">Scan aufnehmen</span>
+                    </button>
+                    <button class="cam-round-btn" type="button" data-cam-action="stop" title="Kamera stoppen" aria-label="Kamera stoppen"><span data-icon="x"></span></button>
+                  </div>
                 </div>
 
                 <div class="cam-controls cam-scan-controls" id="cam-scan-controls" hidden>
@@ -303,10 +310,17 @@
                   <button class="btn btn-primary btn-wide" type="button" data-cam-action="capture"><span data-icon="scan" data-icon-size="18"></span>Scan aufnehmen</button>
                   <button class="btn btn-ghost btn-wide" type="button" data-cam-action="stop">Kamera stoppen</button>
                 </div>
-                <p class="micro">Die Live-Erkennung läuft nur, solange die Kamera aktiv ist. Du kannst jederzeit stoppen.</p>
+                <p class="micro">Die Hinweise im Kamerabild sagen dir, ob Licht, Schärfe und Abstand passen. Mit − und + zoomst du digital heran. Die Live-Erkennung läuft nur, solange die Kamera aktiv ist.</p>
               </section>
 
               <section class="cam-section" data-cam-section="scan" hidden>
+                <div class="quality-warning" id="scan-quality-warning" role="status" aria-live="polite" hidden>
+                  <span class="quality-warning-ico" data-icon="alertTriangle" data-icon-size="18"></span>
+                  <div class="quality-warning-body">
+                    <b id="scan-quality-title"></b>
+                    <p id="scan-quality-text"></p>
+                  </div>
+                </div>
                 <div class="cam-status-grid">
                   <div class="status-tile" id="scan-status-ball">
                     <span class="status-ico" data-icon="target" data-icon-size="18"></span>

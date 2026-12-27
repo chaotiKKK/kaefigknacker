@@ -6,6 +6,7 @@ import { CONCEPTS, QUICK_TRICK, STEPS, WAYPOINT_LABELS, type StepGesture } from 
 import { PuzzleScene } from './scene/PuzzleScene';
 import { CameraController, type CameraPhase, type ScanData } from './ui/camera';
 import { icon, type IconName } from './ui/icons';
+import type { PhotoIssue } from './vision/quality';
 
 type Tab = 'solve' | 'camera' | 'understand';
 
@@ -358,6 +359,9 @@ const camEls = {
   hintEl: $('#cam-hint'),
   hintText: $('#cam-hint-text'),
   liveChip: $('#cam-live-chip'),
+  zoomValue: $('#cam-zoom-value'),
+  zoomOut: $<HTMLButtonElement>('#cam-zoom-out'),
+  zoomIn: $<HTMLButtonElement>('#cam-zoom-in'),
   fileInput: $<HTMLInputElement>('#cam-file-input'),
 };
 
@@ -385,7 +389,7 @@ const PHASE_META: Record<CameraPhase, { eyebrow: string; title: string; lede: st
   live: {
     eyebrow: 'Kamera-Modus',
     title: 'Käfig ins Bild holen.',
-    lede: 'Halte den Käfig ruhig. Die Live-Erkennung zeigt dir, wo der Scan Kupfer sieht.',
+    lede: 'Halte den Käfig ruhig. Die Hinweise im Bild zeigen dir, ob Licht, Schärfe und Abstand passen.',
     chip: 'Live',
   },
   scan: {
@@ -423,8 +427,45 @@ function syncCamTools(): void {
   }
 }
 
+const QUALITY_COPY: Record<PhotoIssue, { single: string; short: string; tip: string }> = {
+  blur: {
+    single: 'Foto ist unscharf',
+    short: 'unscharf',
+    tip: 'Halte das Handy ruhig und tippe vor der Aufnahme auf den Käfig. Mit einem neuen Foto werden die Stachelspitzen deutlicher.',
+  },
+  glare: {
+    single: 'Licht spiegelt auf dem Metall',
+    short: 'Spiegelung',
+    tip: 'Drehe Handy oder Käfig leicht, damit die Kupferkugel nicht weiß überstrahlt.',
+  },
+  dark: {
+    single: 'Foto ist zu dunkel',
+    short: 'zu dunkel',
+    tip: 'Nimm mehr Licht oder geh näher an eine Lampe.',
+  },
+};
+
+function updateScanQuality(scan: ScanData | null): void {
+  const box = $('#scan-quality-warning');
+  const title = $('#scan-quality-title');
+  const text = $('#scan-quality-text');
+  const issues = scan?.quality.issues ?? [];
+  if (!scan || issues.length === 0) {
+    title.textContent = '';
+    text.textContent = '';
+    box.hidden = true;
+    return;
+  }
+  const infos = issues.map((issue) => QUALITY_COPY[issue]);
+  title.textContent =
+    infos.length === 1 ? infos[0].single : `Foto prüfen: ${infos.map((info) => info.short).join(' und ')}`;
+  text.textContent = infos.map((info) => info.tip).join(' ');
+  box.hidden = false;
+}
+
 function updateCamScanInfo(): void {
   const scan = camera.scan;
+  updateScanQuality(scan);
   const ballTile = $('#scan-status-ball');
   const tipsTile = $('#scan-status-tips');
   const tipEl = $('#scan-choice-tip');
@@ -457,6 +498,14 @@ function updateLiveChip(): void {
   if (!textEl || !chip) return;
   textEl.textContent = state.liveFound ? 'Kupfer erkannt' : 'Suche Kupfer';
   chip.dataset.state = state.liveFound ? 'ok' : 'search';
+}
+
+function updateZoomUI(zoom: number): void {
+  const label = `${zoom.toFixed(1).replace('.', ',')}×`;
+  camEls.zoomValue.textContent = label;
+  camEls.zoomValue.setAttribute('aria-label', `Zoom zurücksetzen, aktuell ${label.replace('×', '-fach')}`);
+  camEls.zoomOut.disabled = zoom <= 1;
+  camEls.zoomIn.disabled = zoom >= 3;
 }
 
 function updateCameraPanel(): void {
@@ -514,6 +563,9 @@ camera = new CameraController({
     onLive: (res) => {
       state.liveFound = Boolean(res && res.found);
       updateLiveChip();
+    },
+    onZoom: (zoom) => {
+      updateZoomUI(zoom);
     },
   },
 });
@@ -707,6 +759,15 @@ function handleCamAction(action: string): void {
     case 'flip':
       void camera.startCamera(true);
       break;
+    case 'zoom-in':
+      camera.zoomIn();
+      break;
+    case 'zoom-out':
+      camera.zoomOut();
+      break;
+    case 'zoom-reset':
+      camera.resetZoom();
+      break;
     case 'rescan':
       void camera.rescan();
       break;
@@ -897,6 +958,7 @@ updateGuides();
 updateScrubUI(0, false);
 updateStaticUI();
 updateCameraPanel();
+updateZoomUI(1);
 updateTabUI();
 save();
 

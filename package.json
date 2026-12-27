@@ -1,7 +1,7 @@
 {
   "name": "kaefigknacker",
   "productName": "Käfigknacker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lösungsbegleiter für das Logikrätsel Igel im Käfig: 3D-Anleitung, Kamera-Scan und Handmodus – offline.",
   "author": "SeBBo",
   "private": true,

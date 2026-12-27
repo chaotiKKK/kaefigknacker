@@ -44,6 +44,14 @@ export interface FitRect {
   scale: number;
 }
 
+/** Rectangle in source pixels. Used to analyse only the visible part of a zoomed camera frame. */
+export interface SourceRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 const TAU = Math.PI * 2;
 
 let workCanvas: HTMLCanvasElement | null = null;
@@ -98,15 +106,20 @@ export function analyzeCopper(
   srcW: number,
   srcH: number,
   maxDim = 360,
+  crop?: SourceRect,
 ): CopperScan {
   if (!srcW || !srcH) return { ...EMPTY };
   try {
-    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
-    const W = Math.max(8, Math.round(srcW * scale));
-    const H = Math.max(8, Math.round(srcH * scale));
+    const sx = crop ? Math.max(0, Math.min(srcW - 1, crop.x)) : 0;
+    const sy = crop ? Math.max(0, Math.min(srcH - 1, crop.y)) : 0;
+    const cw = crop ? Math.max(1, Math.min(srcW - sx, crop.w)) : srcW;
+    const ch = crop ? Math.max(1, Math.min(srcH - sy, crop.h)) : srcH;
+    const scale = Math.min(1, maxDim / Math.max(cw, ch));
+    const W = Math.max(8, Math.round(cw * scale));
+    const H = Math.max(8, Math.round(ch * scale));
     const ctx = getWorkContext(W, H);
     ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(source, 0, 0, W, H);
+    ctx.drawImage(source, sx, sy, cw, ch, 0, 0, W, H);
     const img = ctx.getImageData(0, 0, W, H).data;
     const n = W * H;
 
@@ -134,7 +147,6 @@ export function analyzeCopper(
     if (maskCount < 40) return { ...EMPTY, width: W, height: H, copperRatio };
 
     // 2. Densest copper window -> ball centre candidate ------------------
-    const win = Math.max(11, Math.round(Math.max(W, H) * 0.105)) | 1;
     const stride = W + 1;
     const integral = new Uint32Array((W + 1) * (H + 1));
     for (let y = 0; y < H; y++) {
@@ -144,33 +156,75 @@ export function analyzeCopper(
         integral[(y + 1) * stride + (x + 1)] = integral[y * stride + (x + 1)] + row;
       }
     }
-    let bestSum = 0;
-    let bestX = 0;
-    let bestY = 0;
-    const half = Math.floor(win / 2);
-    const xStart = Math.min(half, W - 1);
-    const xEnd = Math.max(xStart, W - half - 1);
-    const yStart = Math.min(half, H - 1);
-    const yEnd = Math.max(yStart, H - half - 1);
-    for (let y = yStart; y <= yEnd; y++) {
+    const winSide = (fraction: number): number => Math.round(Math.max(W, H) * fraction) | 1;
+    const sumAt = (x: number, y: number, half: number): number => {
       const y0 = y - half;
       const y1 = Math.min(H, y + half + 1);
-      for (let x = xStart; x <= xEnd; x++) {
-        const x0 = x - half;
-        const x1 = Math.min(W, x + half + 1);
-        const s = integral[y1 * stride + x1] - integral[y0 * stride + x1] - integral[y1 * stride + x0] + integral[y0 * stride + x0];
-        if (s > bestSum) {
-          bestSum = s;
-          bestX = x;
-          bestY = y;
+      const x0 = x - half;
+      const x1 = Math.min(W, x + half + 1);
+      return integral[y1 * stride + x1] - integral[y0 * stride + x1] - integral[y1 * stride + x0] + integral[y0 * stride + x0];
+    };
+    const scanWindows = (winSize: number): { sum: number; x: number; y: number } => {
+      if (winSize > W || winSize > H) return { sum: 0, x: 0, y: 0 };
+      const half = Math.floor(winSize / 2);
+      const xStart = half;
+      const xEnd = W - half - 1;
+      const yStart = half;
+      const yEnd = H - half - 1;
+      let maxSum = 0;
+      for (let y = yStart; y <= yEnd; y++) {
+        for (let x = xStart; x <= xEnd; x++) {
+          const s = sumAt(x, y, half);
+          if (s > maxSum) maxSum = s;
         }
       }
+      if (maxSum <= 0) return { sum: 0, x: 0, y: 0 };
+      // Close-ups (zoomed live frames, ball close to the camera) can fill several
+      // windows almost completely. Among nearly equal windows, prefer the one
+      // nearest the middle of the frame so the copper ball wins over cage parts
+      // near the corners. Normal photos have a clear single densest window.
+      const nearBest = maxSum * 0.97;
+      let bestSum = -1;
+      let bestDist = Infinity;
+      let bestX = 0;
+      let bestY = 0;
+      for (let y = yStart; y <= yEnd; y++) {
+        for (let x = xStart; x <= xEnd; x++) {
+          const s = sumAt(x, y, half);
+          if (s < nearBest) continue;
+          const dx = x - W / 2;
+          const dy = y - H / 2;
+          const dist = dx * dx + dy * dy;
+          if (dist < bestDist || (dist === bestDist && s > bestSum)) {
+            bestDist = dist;
+            bestSum = s;
+            bestX = x;
+            bestY = y;
+          }
+        }
+      }
+      return { sum: bestSum, x: bestX, y: bestY };
+    };
+    // The small window is tuned for whole-cage photos. When the ball is larger
+    // than the window (close-up or digital zoom), the window fills up completely
+    // and its radius would be pinned to the window size. Retry with larger
+    // windows until the ball fits; if even the largest one saturates, keep it.
+    let win = Math.max(11, winSide(0.105));
+    let best = scanWindows(win);
+    const biggerWins = [winSide(0.25), winSide(0.45)].filter((w) => w > win && w <= Math.min(W, H) - 2);
+    for (const bw of biggerWins) {
+      if (best.sum < 0.93 * win * win) break;
+      win = bw;
+      best = scanWindows(win);
     }
+    const bestSum = best.sum;
+    const bestX = best.x;
+    const bestY = best.y;
     if (bestSum < 0.15 * win * win || copperRatio < 0.004) {
       return { ...EMPTY, width: W, height: H, copperRatio, found: false };
     }
-    let R = Math.sqrt(bestSum / (Math.PI * 0.86));
-    R = Math.max(Math.max(W, H) * 0.032, Math.min(Math.max(W, H) * 0.118, R));
+    let R = Math.sqrt(Math.max(0, bestSum) / (Math.PI * 0.86));
+    R = Math.max(Math.max(W, H) * 0.032, Math.min(Math.max(W, H) * 0.3, R));
 
     // Refine centre with mask centroid close to the densest window
     let cx = bestX;
