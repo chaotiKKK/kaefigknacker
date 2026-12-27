@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build results (the release files live on GitHub Releases)
+dist/
+release/
+release-win/
+
+# Local tool and chat files
+.freebuff/
+.cloud-attachments/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

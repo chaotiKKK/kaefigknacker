@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Käfigknacker</string>
+    <string name="title_activity_main">Käfigknacker</string>
+    <string name="package_name">de.kaefigknacker.app</string>
+    <string name="custom_url_scheme">de.kaefigknacker.app</string>
+</resources>

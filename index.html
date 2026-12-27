@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0f10" />
+    <meta
+      name="description"
+      content="Käfigknacker ist dein Lösungsbegleiter für den Igel im Käfig: 3D-Anleitung in sieben Schritten, Kamera-Scan und Handmodus ohne Kamera."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Käfigknacker" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Käfigknacker – Igel im Käfig lösen</title>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <div class="bg-decor" aria-hidden="true">
+        <div class="bg-glow bg-glow--copper"></div>
+        <div class="bg-glow bg-glow--teal"></div>
+        <div class="bg-grid"></div>
+        <div class="bg-noise"></div>
+      </div>
+
+      <header class="topbar">
+        <button class="brand" type="button" data-tab-go="solve" aria-label="Käfigknacker – zur Lösungsanleitung">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" width="40" height="40">
+              <defs>
+                <linearGradient id="brandCopper" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#ffd4b2" />
+                  <stop offset="0.5" stop-color="#dc8b5d" />
+                  <stop offset="1" stop-color="#8e4a2b" />
+                </linearGradient>
+                <linearGradient id="brandSteel" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#f3f7f6" />
+                  <stop offset="1" stop-color="#889592" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="40" height="40" rx="12" fill="#121617" stroke="rgba(255,255,255,0.14)" />
+              <g fill="none" stroke="url(#brandSteel)" stroke-width="2.1" stroke-linecap="round">
+                <path d="M14 11.5v21M22 9.5v25M30 11.5v21" />
+                <ellipse cx="22" cy="10.8" rx="11" ry="3.3" />
+                <ellipse cx="22" cy="33.2" rx="11" ry="3.3" />
+              </g>
+              <g fill="url(#brandCopper)">
+                <circle cx="22" cy="22" r="5.1" />
+                <g fill="none" stroke="url(#brandCopper)" stroke-width="2.2" stroke-linecap="round">
+                  <path d="M22 11.8v4.1M22 28.1v4.1M13.7 16.9l3.2 2.3M27.1 24.8l3.2 2.3M30.3 16.9l-3.2 2.3M16.9 24.8l-3.2 2.3" />
+                </g>
+              </g>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">Käfigknacker</span>
+            <span class="brand-sub">Igel-im-Käfig-Löser</span>
+          </span>
+        </button>
+
+        <nav class="topnav" aria-label="Bereiche">
+          <button class="nav-pill is-active" type="button" data-tab-go="solve">
+            <span data-icon="compass"></span>Lösen
+          </button>
+          <button class="nav-pill" type="button" data-tab-go="camera">
+            <span data-icon="camera"></span>Kamera
+          </button>
+          <button class="nav-pill" type="button" data-tab-go="understand">
+            <span data-icon="book"></span>Verstehen
+          </button>
+        </nav>
+
+        <div class="top-actions">
+          <span class="privacy-badge"><span data-icon="shield" data-icon-size="15"></span>Bleibt auf deinem Gerät</span>
+          <button class="icon-button icon-button--quiet" type="button" id="btn-reset-progress" data-icon="rotateCcw" title="Fortschritt zurücksetzen" aria-label="Fortschritt zurücksetzen"></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ============================== LÖSEN ============================== -->
+        <section class="view" id="view-solve" data-view="solve">
+          <div class="workspace">
+            <div class="stage-slot" id="stage-slot">
+              <div class="stage-card" id="stage-shell">
+                <div class="stage-head">
+                  <div class="stage-chips">
+                    <span class="chip chip-step">
+                      <span class="chip-step-label">Schritt</span>
+                      <b id="stage-step-num">01</b>
+                      <span class="chip-total">/ 07</span>
+                    </span>
+                    <span class="chip chip-mode" id="stage-mode-chip">
+                      <span data-icon="cube" data-icon-size="15"></span>
+                      <span id="stage-mode-text">3D-Hilfe</span>
+                    </span>
+                  </div>
+                  <div class="stage-tools">
+                    <button class="tool-toggle" type="button" id="btn-labels" aria-pressed="true" title="Labels ein- oder ausblenden">
+                      <span data-icon="target" data-icon-size="16"></span><span>Labels</span>
+                    </button>
+                    <button class="tool-toggle" type="button" id="btn-xray" aria-pressed="false" title="Käfig durchsichtig machen">
+                      <span data-icon="layers" data-icon-size="16"></span><span>Röntgen</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="three-wrap" id="three-wrap">
+                  <div class="stage-floor-glow" aria-hidden="true"></div>
+                  <canvas id="three-canvas" aria-label="Interaktives 3D-Modell des Käfigs mit dem Kupferigel. Ziehen dreht die Ansicht, Scrollen zoomt."></canvas>
+                  <div class="label-layer" id="label-layer" aria-hidden="true"></div>
+                  <div class="stage-vignette" aria-hidden="true"></div>
+                  <div class="stage-caption">
+                    <span class="caption-item"><span data-icon="rotate3d" data-icon-size="15"></span>Ziehen zum Drehen</span>
+                    <span class="caption-dot"></span>
+                    <span class="caption-item caption-item--zoom"><span data-icon="expand" data-icon-size="15"></span>Scrollen zum Zoomen</span>
+                  </div>
+                  <div class="pick-hint" id="pick-hint">
+                    <span data-icon="tap" data-icon-size="16"></span>
+                    <span>Tippe auf einen Stachel, um ihn als langen Stachel zu setzen.</span>
+                  </div>
+                </div>
+
+                <div class="stage-foot">
+                  <div class="legend" aria-label="Legende">
+                    <span class="legend-item legend-gap"><i></i>Tor</span>
+                    <span class="legend-item legend-long"><i></i>Langer Stachel</span>
+                    <span class="legend-item legend-short"><i></i>Kurze Stacheln</span>
+                  </div>
+                  <button class="text-button" type="button" id="btn-focus">
+                    <span data-icon="target" data-icon-size="15"></span><span class="text-button-label">Ansicht zurücksetzen</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <aside class="panel guide-panel" id="panel-solve" aria-label="Lösungsanleitung">
+              <div class="panel-head">
+                <span class="eyebrow"><i class="eyebrow-line"></i>Dein Lösungsplan</span>
+                <h1>Igel in 7 Zügen befreien.</h1>
+                <p class="lede">Kein Trick, keine Gewalt. Folge dem langen Stachel durch das weite Tor.</p>
+              </div>
+
+              <div class="guide-mount" data-guide="solve"></div>
+
+              <div class="panel-foot">
+                <details class="adjust">
+                  <summary>
+                    <span class="adjust-summary"><span data-icon="sliders" data-icon-size="16"></span>Modell anpassen</span>
+                    <span class="adjust-chev" data-icon="chevronRight" data-icon-size="16"></span>
+                  </summary>
+                  <div class="adjust-body">
+                    <p class="adjust-intro">Dein Igel sieht anders aus? Tippe im 3D-Bild auf den Stachel, der auf deinem echten Igel am längsten ist. Dann stimmt die Richtung.</p>
+                    <div class="adjust-row">
+                      <div><span class="adjust-label">Langer Stachel</span><span class="adjust-value" id="adjust-long-label">Nr. 1 von 12</span></div>
+                      <button class="btn btn-small" type="button" id="btn-next-spike">Weiter<span data-icon="chevronRight" data-icon-size="15"></span></button>
+                    </div>
+                    <p class="adjust-note">Das weite Tor ist im Modell die breiteste Lücke. Der Unterschied ist nur klein.</p>
+                  </div>
+                </details>
+                <p class="save-note"><span data-icon="shield" data-icon-size="14"></span>Dein Fortschritt bleibt lokal auf diesem Gerät gespeichert.</p>
+              </div>
+            </aside>
+          </div>
+
+          <section class="trick-strip" aria-label="Der Trick in drei Teilen">
+            <div class="trick-head">
+              <span class="eyebrow"><i class="eyebrow-line"></i>Der ganze Trick</span>
+              <h2>Drei Dinge reichen.</h2>
+            </div>
+            <div class="trick-grid" id="trick-grid"></div>
+          </section>
+        </section>
+
+        <!-- ============================== KAMERA ============================== -->
+        <section class="view" id="view-camera" data-view="camera" hidden>
+          <div class="workspace">
+            <div class="stage-card camera-stage" id="camera-stage">
+              <div class="stage-head">
+                <div class="stage-chips">
+                  <span class="chip chip-step chip-camera"><span data-icon="scan" data-icon-size="15"></span><span>Kamera-Scan</span></span>
+                  <span class="chip chip-mode" id="cam-mode-chip">Aus</span>
+                </div>
+                <div class="stage-tools">
+                  <button class="tool-toggle" type="button" id="btn-cam-upload-top" title="Foto hochladen">
+                    <span data-icon="upload" data-icon-size="16"></span><span>Foto</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="cam-viewport" id="cam-viewport" data-mode="idle">
+                <video id="cam-video" class="cam-media" playsinline muted autoplay hidden></video>
+                <img id="cam-scan-img" class="cam-media cam-media--scan" alt="Dein Scan mit Markierungen" hidden />
+                <canvas id="cam-overlay" class="cam-overlay" aria-label="Erkennungs-Markierungen auf dem Scan"></canvas>
+
+                <div class="cam-idle" id="cam-idle">
+                  <img class="cam-idle-photo" src="./samples/puzzle-2.webp" alt="" aria-hidden="true" />
+                  <div class="cam-idle-shade" aria-hidden="true"></div>
+                  <div class="cam-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span></div>
+                  <div class="cam-idle-card">
+                    <span class="cam-idle-badge"><span data-icon="camera" data-icon-size="15"></span>Kamera-Scan</span>
+                    <h3>Käfig zeigen. Scan machen. Igel befreien.</h3>
+                    <p>Der Scan findet die Kupferkugel und schlägt den längsten Stachel vor. Du entscheidest, ob es passt.</p>
+                    <div class="cam-idle-actions">
+                      <button class="btn btn-primary" type="button" data-cam-action="start"><span data-icon="camera" data-icon-size="18"></span>Kamera starten</button>
+                      <button class="btn btn-ghost" type="button" data-cam-action="upload"><span data-icon="upload" data-icon-size="18"></span>Foto wählen</button>
+                    </div>
+                    <div class="cam-demo-row">
+                      <span>Ohne Kamera testen:</span>
+                      <button type="button" class="link-btn" data-cam-demo="1">Beispielfoto 1</button>
+                      <button type="button" class="link-btn" data-cam-demo="2">Beispielfoto 2</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cam-loading" id="cam-loading" hidden>
+                  <div class="spinner" aria-hidden="true"></div>
+                  <p id="cam-loading-text">Kamera wird gestartet …</p>
+                </div>
+
+                <div class="cam-error" id="cam-error" hidden>
+                  <div class="cam-error-icon" data-icon="cameraOff"></div>
+                  <h3>Kamera nicht verfügbar</h3>
+                  <p id="cam-error-text"></p>
+                  <div class="cam-error-actions">
+                    <button class="btn btn-primary" type="button" data-cam-action="start"><span data-icon="refresh" data-icon-size="18"></span>Erneut versuchen</button>
+                    <button class="btn btn-ghost" type="button" data-cam-action="upload"><span data-icon="upload" data-icon-size="18"></span>Foto wählen</button>
+                  </div>
+                  <button class="link-btn" type="button" data-tab-go="solve">Ohne Kamera lösen →</button>
+                </div>
+
+                <div class="cam-hint" id="cam-hint" hidden><span class="cam-hint-dot"></span><span id="cam-hint-text"></span></div>
+                <div class="cam-live-chip" id="cam-live-chip" hidden><span class="live-dot"></span><span id="cam-live-chip-text">Suche Kupfer</span></div>
+
+                <div class="cam-controls cam-live-controls" id="cam-live-controls" hidden>
+                  <button class="cam-round-btn" type="button" data-cam-action="flip" title="Kamera wechseln" aria-label="Kamera wechseln"><span data-icon="switch"></span></button>
+                  <button class="cam-shutter" type="button" data-cam-action="capture" aria-label="Scan aufnehmen">
+                    <span class="cam-shutter-ring"><span data-icon="scan" data-icon-size="24"></span></span>
+                    <span class="cam-shutter-label">Scan aufnehmen</span>
+                  </button>
+                  <button class="cam-round-btn" type="button" data-cam-action="stop" title="Kamera stoppen" aria-label="Kamera stoppen"><span data-icon="x"></span></button>
+                </div>
+
+                <div class="cam-controls cam-scan-controls" id="cam-scan-controls" hidden>
+                  <div class="segmented segmented--dark" role="group" aria-label="Werkzeug auf dem Scanbild">
+                    <button class="seg-btn is-active" type="button" data-cam-tool="long"><i class="dot dot-copper"></i>Langer Stachel</button>
+                    <button class="seg-btn" type="button" data-cam-tool="gap"><i class="dot dot-teal"></i>Tor</button>
+                  </div>
+                </div>
+              </div>
+              <input type="file" id="cam-file-input" accept="image/*" hidden />
+              <div class="stage-foot cam-stage-foot">
+                <div class="legend">
+                  <span class="legend-item legend-gap"><i></i>Tor</span>
+                  <span class="legend-item legend-long"><i></i>Langer Stachel</span>
+                  <span class="legend-item legend-num"><i>1</i>Vorschlag</span>
+                </div>
+                <span class="cam-foot-note"><span data-icon="lock" data-icon-size="14"></span>Bild bleibt auf deinem Gerät</span>
+              </div>
+            </div>
+
+            <aside class="panel camera-panel" id="panel-camera" aria-label="Kamera-Scan">
+              <div class="panel-head">
+                <span class="eyebrow"><i class="eyebrow-line"></i><span id="cam-eyebrow">Kamera-Modus</span></span>
+                <h1 id="cam-panel-title">Scanne deinen Igel.</h1>
+                <p class="lede" id="cam-panel-lede">Ein Foto reicht. Der Scan schlägt den langen Stachel vor. Du prüfst und korrigierst mit dem Finger.</p>
+              </div>
+
+              <section class="cam-section" data-cam-section="idle">
+                <ol class="how-list">
+                  <li>
+                    <span class="how-num">1</span>
+                    <div><b>Kamera auf den Käfig halten</b><p>Am besten mit ruhiger Hand, gutem Licht und dunklem Hintergrund.</p></div>
+                  </li>
+                  <li>
+                    <span class="how-num">2</span>
+                    <div><b>Scan aufnehmen</b><p>Der Scan sucht Kupfer und markiert die Kugel mit ihren Stachelspitzen.</p></div>
+                  </li>
+                  <li>
+                    <span class="how-num">3</span>
+                    <div><b>Vorschlag prüfen</b><p>Tippe auf den langen Stachel und auf dein Tor. Dann startest du die Anleitung.</p></div>
+                  </li>
+                </ol>
+                <div class="inline-note"><span data-icon="info" data-icon-size="16"></span><span>Keine Kamera? Lade ein Foto hoch oder probiere ein Beispielfoto – beides geht direkt hier.</span></div>
+              </section>
+
+              <section class="cam-section" data-cam-section="requesting" hidden>
+                <div class="waiting-card"><div class="spinner spinner--small"></div><div><b>Kamera wird gestartet</b><p>Bestätige die Kamera-Frage deines Browsers. Das Bild bleibt auf deinem Gerät.</p></div></div>
+              </section>
+
+              <section class="cam-section" data-cam-section="processing" hidden>
+                <div class="waiting-card"><div class="spinner spinner--small"></div><div><b>Foto wird ausgewertet</b><p>Kupferkugel und Stachelspitzen werden gesucht. Das dauert nur einen Moment.</p></div></div>
+              </section>
+
+              <section class="cam-section" data-cam-section="live" hidden>
+                <ul class="check-list">
+                  <li><span data-icon="check" data-icon-size="16"></span>Halte den Käfig ruhig im Bild.</li>
+                  <li><span data-icon="check" data-icon-size="16"></span>Sorge für warmes Licht auf dem Kupfer.</li>
+                  <li><span data-icon="check" data-icon-size="16"></span>Ein dunkler Hintergrund hilft der Erkennung.</li>
+                </ul>
+                <div class="cta-stack">
+                  <button class="btn btn-primary btn-wide" type="button" data-cam-action="capture"><span data-icon="scan" data-icon-size="18"></span>Scan aufnehmen</button>
+                  <button class="btn btn-ghost btn-wide" type="button" data-cam-action="stop">Kamera stoppen</button>
+                </div>
+                <p class="micro">Die Live-Erkennung läuft nur, solange die Kamera aktiv ist. Du kannst jederzeit stoppen.</p>
+              </section>
+
+              <section class="cam-section" data-cam-section="scan" hidden>
+                <div class="cam-status-grid">
+                  <div class="status-tile" id="scan-status-ball">
+                    <span class="status-ico" data-icon="target" data-icon-size="18"></span>
+                    <div><span>Kupferkugel</span><b id="scan-status-ball-value">wird geprüft</b></div>
+                  </div>
+                  <div class="status-tile" id="scan-status-tips">
+                    <span class="status-ico" data-icon="sparkles" data-icon-size="18"></span>
+                    <div><span>Stachelspitzen</span><b id="scan-status-tips-value">wird geprüft</b></div>
+                  </div>
+                </div>
+
+                <div class="tool-card">
+                  <span class="eyebrow-mini">Werkzeug auf dem Foto</span>
+                  <p id="cam-tool-desc">Tippe auf die Spitze des langen Stachels. In der Nähe einer erkannten Spitze rastet dein Tipp ein.</p>
+                  <div class="segmented segmented--light" role="group" aria-label="Punkt auf dem Foto setzen">
+                    <button class="seg-btn is-active" type="button" data-cam-tool="long"><i class="dot dot-copper"></i>Langer Stachel</button>
+                    <button class="seg-btn" type="button" data-cam-tool="gap"><i class="dot dot-teal"></i>Tor</button>
+                  </div>
+                </div>
+
+                <div class="choice-list">
+                  <div class="choice-row">
+                    <span class="choice-dot choice-dot--copper"></span>
+                    <div><span>Langer Stachel</span><b id="scan-choice-tip">Noch nicht gesetzt</b></div>
+                    <button class="link-btn link-btn--small" type="button" data-cam-action="auto">Vorschlag</button>
+                  </div>
+                  <div class="choice-row">
+                    <span class="choice-dot choice-dot--teal"></span>
+                    <div><span>Dein Tor</span><b id="scan-choice-gap">Noch nicht markiert</b></div>
+                    <span class="choice-optional">optional</span>
+                  </div>
+                </div>
+
+                <div class="cta-stack">
+                  <button class="btn btn-primary btn-wide" type="button" data-cam-action="guide"><span data-icon="sparkles" data-icon-size="18"></span>Anleitung starten</button>
+                  <div class="cta-row">
+                    <button class="btn btn-ghost" type="button" data-cam-action="rescan"><span data-icon="refresh" data-icon-size="17"></span>Neu scannen</button>
+                    <button class="btn btn-ghost" type="button" data-cam-action="upload"><span data-icon="image" data-icon-size="17"></span>Anderes Foto</button>
+                  </div>
+                </div>
+                <p class="micro">Der Scan ist ein Vorschlag, kein Urteil. Deine Augen entscheiden. Tippe jederzeit auf das Foto, um die Markierungen zu verschieben.</p>
+              </section>
+
+              <section class="cam-section" data-cam-section="guide" hidden>
+                <div class="cam-guide-top">
+                  <div>
+                    <span class="eyebrow-mini">Deine Scan-Markierungen</span>
+                    <p id="cam-guide-summary">Langer Stachel → Tor</p>
+                  </div>
+                  <button class="btn btn-small btn-ghost" type="button" data-cam-action="back-to-scan"><span data-icon="sliders" data-icon-size="15"></span>Scan prüfen</button>
+                </div>
+                <div class="guide-mount" data-guide="camera"></div>
+                <p class="micro">Die Schritte gelten für deinen echten Käfig. Das Scan-Bild zeigt dir, wo dein langer Stachel und dein Tor liegen.</p>
+              </section>
+
+              <section class="cam-section" data-cam-section="error" hidden>
+                <div class="cta-stack">
+                  <button class="btn btn-primary btn-wide" type="button" data-cam-action="start"><span data-icon="refresh" data-icon-size="18"></span>Erneut versuchen</button>
+                  <button class="btn btn-ghost btn-wide" type="button" data-cam-action="upload"><span data-icon="upload" data-icon-size="18"></span>Foto hochladen</button>
+                  <button class="btn btn-ghost btn-wide" type="button" data-tab-go="solve"><span data-icon="compass" data-icon-size="18"></span>Ohne Kamera lösen</button>
+                </div>
+                <p class="micro">Tipp: Du kannst auch ein Beispielfoto testen – ganz ohne Kamera.</p>
+                <div class="cam-demo-row cam-demo-row--error">
+                  <span>Beispielfoto:</span>
+                  <button type="button" class="link-btn" data-cam-demo="1">Beispielfoto 1</button>
+                  <button type="button" class="link-btn" data-cam-demo="2">Beispielfoto 2</button>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ============================== VERSTEHEN ============================== -->
+        <section class="view" id="view-understand" data-view="understand" hidden>
+          <div class="workspace">
+            <div class="stage-slot" id="stage-slot-understand"></div>
+
+            <aside class="panel understand-panel" id="panel-understand" aria-label="Verstehen und Ausprobieren">
+              <div class="panel-head">
+                <span class="eyebrow"><i class="eyebrow-line"></i>Verstehen</span>
+                <h1>Warum hält der Käfig den Igel?</h1>
+                <p class="lede">Der Igel ist kein Haufen Stacheln. Er ist ein Schlüssel. Der lange Stachel ist die Achse, das weite Tor das Schloss.</p>
+              </div>
+
+              <div class="anatomy" id="anatomy-list" role="group" aria-label="Bestandteile des Tricks"></div>
+
+              <div class="lab-card">
+                <div class="lab-head">
+                  <div><span class="eyebrow-mini">Bewegung studieren</span><b id="scrub-label">Start</b></div>
+                  <button class="icon-button icon-button--copper" type="button" id="btn-scrub-play" aria-label="Bewegung abspielen" data-icon="play"></button>
+                </div>
+                <input type="range" id="scrub-range" class="range" min="0" max="600" step="1" value="0" aria-label="Bewegung durch die sieben Schritte" />
+                <div class="range-labels"><span>Start</span><span>Stachel im Tor</span><span>Wackeln</span><span>Frei</span></div>
+                <div class="lab-actions">
+                  <button class="btn btn-ghost btn-small" type="button" id="btn-scrub-back"><span data-icon="rotateCcw" data-icon-size="16"></span>Rückweg</button>
+                  <button class="btn btn-ghost btn-small" type="button" id="btn-lab-reset"><span data-icon="refresh" data-icon-size="16"></span>Auf Start</button>
+                </div>
+              </div>
+
+              <div class="note-card">
+                <span class="note-icon" data-icon="info"></span>
+                <div><b>Nie mit Gewalt</b><p>Wenn ein Zug schwer geht, stimmt die Drehung nicht. Drehe einen Schritt zurück und probiere die andere Richtung. Kein Teil muss verbogen oder aufgeschraubt werden.</p></div>
+              </div>
+
+              <div class="lab-tip">
+                <span data-icon="tap" data-icon-size="16"></span>
+                <span>Probiere es im 3D-Bild: Tippe auf einen beliebigen Stachel, um ihn als deinen langen Stachel zu setzen. Die Bewegung passt sich an.</span>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-foot">
+        <span>Inspiriert vom klassischen <i>Ježek v kleci</i> – dem Igel im Käfig.</span>
+        <span class="foot-dot"></span>
+        <span>Ohne Kamera nutzbar. Kamera-Bilder bleiben auf deinem Gerät.</span>
+      </footer>
+
+      <nav class="mobile-nav" aria-label="Bereiche">
+        <button class="mobile-tab is-active" type="button" data-tab-go="solve"><span data-icon="compass" data-icon-size="21"></span><span>Lösen</span></button>
+        <button class="mobile-tab" type="button" data-tab-go="camera"><span data-icon="camera" data-icon-size="21"></span><span>Kamera</span></button>
+        <button class="mobile-tab" type="button" data-tab-go="understand"><span data-icon="book" data-icon-size="21"></span><span>Verstehen</span></button>
+      </nav>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <noscript>Käfigknacker braucht JavaScript, damit die 3D-Anleitung und der Kamera-Scan funktionieren.</noscript>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <defs>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd4b2"/>
+      <stop offset=".5" stop-color="#dc8b5d"/>
+      <stop offset="1" stop-color="#8e4a2b"/>
+    </linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3f7f6"/>
+      <stop offset="1" stop-color="#889592"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="40" height="40" rx="12" fill="#121617"/>
+  <rect x="2" y="2" width="40" height="40" rx="12" fill="none" stroke="#ffffff" stroke-opacity=".14"/>
+  <g fill="none" stroke="url(#s)" stroke-width="2.1" stroke-linecap="round">
+    <path d="M14 11.5v21M22 9.5v25M30 11.5v21"/>
+    <ellipse cx="22" cy="10.8" rx="11" ry="3.3"/>
+    <ellipse cx="22" cy="33.2" rx="11" ry="3.3"/>
+  </g>
+  <circle cx="22" cy="22" r="5.1" fill="url(#c)"/>
+  <g fill="none" stroke="url(#c)" stroke-width="2.2" stroke-linecap="round">
+    <path d="M22 11.8v4.1M22 28.1v4.1M13.7 16.9l3.2 2.3M27.1 24.8l3.2 2.3M30.3 16.9l-3.2 2.3M16.9 24.8l-3.2 2.3"/>
+  </g>
+</svg>
