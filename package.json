@@ -1,7 +1,7 @@
 {
   "name": "kaefigknacker",
   "productName": "Käfigknacker",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Lösungsbegleiter für das Logikrätsel Igel im Käfig: 3D-Anleitung, Kamera-Scan und Handmodus – offline.",
   "author": "SeBBo",
   "private": true,
@@ -82,6 +82,13 @@
     "portable": {
       "artifactName": "Kaefigknacker-${version}-portable.exe"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "chaotiKKK",
+        "repo": "kaefigknacker"
+      }
+    ],
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
@@ -91,5 +98,8 @@
       "onlyLoadAppFromAsar": true,
       "grantFileProtocolExtraPrivileges": false
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.12"
   }
 }

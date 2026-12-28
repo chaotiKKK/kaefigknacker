@@ -438,6 +438,7 @@
         <span>Inspiriert vom klassischen <i>Ježek v kleci</i> – dem Igel im Käfig.</span>
         <span class="foot-dot"></span>
         <span>Ohne Kamera nutzbar. Kamera-Bilder bleiben auf deinem Gerät.</span>
+        <button class="foot-link" type="button" data-privacy-open>Datenschutz</button>
       </footer>
 
       <nav class="mobile-nav" aria-label="Bereiche">
@@ -445,6 +446,27 @@
         <button class="mobile-tab" type="button" data-tab-go="camera"><span data-icon="camera" data-icon-size="21"></span><span>Kamera</span></button>
         <button class="mobile-tab" type="button" data-tab-go="understand"><span data-icon="book" data-icon-size="21"></span><span>Verstehen</span></button>
       </nav>
+
+      <dialog class="privacy-dialog" id="privacy-dialog" aria-labelledby="privacy-title">
+        <div class="privacy-dialog-head">
+          <div>
+            <span class="eyebrow-mini">Datenschutz</span>
+            <h2 id="privacy-title">Deine Daten bleiben bei dir.</h2>
+          </div>
+          <button class="icon-button icon-button--quiet" type="button" data-privacy-close aria-label="Datenschutz schließen" data-icon="x"></button>
+        </div>
+        <div class="privacy-dialog-body">
+          <p>Käfigknacker ist ein Offline-Begleiter für das Igel-im-Käfig-Rätsel. Die App sammelt keine personenbezogenen Daten und sendet keine Bilder oder Fortschritte an den Entwickler.</p>
+          <ul>
+            <li><b>Fortschritt und Einstellungen:</b> Schritt, erledigte Schritte, langer Stachel, Röntgen- und Label-Ansicht werden nur lokal auf deinem Gerät gespeichert. Über „Fortschritt zurücksetzen“ löschst du sie jederzeit.</li>
+            <li><b>Kamera und Fotos:</b> Live-Kamerabild und ausgewählte Fotos werden ausschließlich auf deinem Gerät ausgewertet. Sie werden nicht hochgeladen und nicht gespeichert.</li>
+            <li><b>Kein Tracking:</b> Keine Konten, keine Werbung, keine Analyse- oder Absturzberichte und keine Weitergabe an Dritte.</li>
+            <li><b>Verbindungen:</b> Die Windows-Version prüft beim Start und auf Wunsch bei GitHub Releases, ob eine neue Version vorliegt. Dabei sendet sie technisch nötige Verbindungsdaten wie deine IP-Adresse an GitHub. Die Android-Version enthält keine eigene Online-Update-Prüfung; Aktualisierungen kommen über Google Play oder eine neue APK. Für externe Links gelten die Regeln der jeweiligen Seite.</li>
+            <li><b>Kontakt:</b> SeBBo, Entwickler von Käfigknacker – <a href="https://github.com/chaotiKKK/kaefigknacker/issues" target="_blank" rel="noopener noreferrer">github.com/chaotiKKK/kaefigknacker/issues</a></li>
+          </ul>
+          <p class="privacy-dialog-meta">Stand: Dezember 2026 · <a href="https://chaotikkk.github.io/kaefigknacker/" target="_blank" rel="noopener noreferrer">Vollständige Datenschutzerklärung</a></p>
+        </div>
+      </dialog>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
       <noscript>Käfigknacker braucht JavaScript, damit die 3D-Anleitung und der Kamera-Scan funktionieren.</noscript>

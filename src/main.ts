@@ -87,6 +87,11 @@ function showToast(text: string): void {
   toastTimer = window.setTimeout(() => el.classList.remove('is-visible'), 2800);
 }
 
+const privacyDialog = $<HTMLDialogElement>('#privacy-dialog');
+privacyDialog.addEventListener('click', (e) => {
+  if (e.target === privacyDialog) privacyDialog.close();
+});
+
 function hydrateStaticIcons(): void {
   $$('[data-icon]').forEach((el) => {
     const name = el.dataset.icon as IconName;
@@ -789,6 +794,15 @@ document.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
   if (!target || typeof target.closest !== 'function') return;
 
+  if (target.closest('[data-privacy-open]')) {
+    privacyDialog.showModal();
+    return;
+  }
+  if (target.closest('[data-privacy-close]')) {
+    privacyDialog.close();
+    return;
+  }
+
   const tabBtn = target.closest<HTMLElement>('[data-tab-go]');
   if (tabBtn) {
     setTab(tabBtn.dataset.tabGo as Tab);
@@ -921,7 +935,7 @@ camEls.fileInput.addEventListener('change', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || privacyDialog.open) return;
   const t = e.target as HTMLElement | null;
   if (t && typeof t.closest === 'function' && t.closest('input, textarea, select, [contenteditable="true"]')) return;
   const inGuide = state.tab === 'solve' || (state.tab === 'camera' && camera.phase === 'guide');

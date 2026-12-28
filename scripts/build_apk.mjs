@@ -1,5 +1,6 @@
 // Build the web app, sync it into the Android project, build the signed
-// release APK and copy it to release/Kaefigknacker-<version>.apk.
+// release APK and the signed Android App Bundle (AAB) for Google Play, and
+// copy them to release/Kaefigknacker-<version>.apk and .aab.
 // Usage: npm run apk
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -48,28 +49,42 @@ for (const file of ['keystore.properties', 'keystore/kaefigknacker-release.jks']
 }
 
 const version = readVersion();
-const sourceApk = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 const outDir = path.join(root, 'release');
-const targetApk = path.join(outDir, `Kaefigknacker-${version}.apk`);
+const outputs = [
+  {
+    label: 'APK',
+    source: path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
+    target: path.join(outDir, `Kaefigknacker-${version}.apk`),
+  },
+  {
+    label: 'AAB (Google Play)',
+    source: path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab'),
+    target: path.join(outDir, `Kaefigknacker-${version}.aab`),
+  },
+];
 
 // 2. Web-App bauen und ins Android-Projekt kopieren.
 run('npm', ['run', 'build']);
 run('npx', ['cap', 'sync', 'android']);
 
-// 3. Signierte Release-APK bauen.
+// 3. Signierte Release-APK und das App Bundle für Google Play bauen.
 const gradlew = isWin ? path.join(androidDir, 'gradlew.bat') : './gradlew';
-run(gradlew, ['assembleRelease', '--console=plain'], androidDir);
+run(gradlew, ['assembleRelease', 'bundleRelease', '--console=plain'], androidDir);
 
-if (!fs.existsSync(sourceApk)) {
-  console.error('Gradle hat keine APK erzeugt: ' + sourceApk);
-  process.exit(1);
+for (const output of outputs) {
+  if (!fs.existsSync(output.source)) {
+    console.error(`Gradle hat keine ${output.label}-Datei erzeugt: ${output.source}`);
+    process.exit(1);
+  }
 }
 
-// 4. Ergebnis nach release/ kopieren und Prüfsumme ausgeben.
+// 4. Ergebnisse nach release/ kopieren und Prüfsummen ausgeben.
 fs.mkdirSync(outDir, { recursive: true });
-fs.copyFileSync(sourceApk, targetApk);
-const buf = fs.readFileSync(targetApk);
-const sha = createHash('sha256').update(buf).digest('hex');
-const sizeMb = (buf.length / (1024 * 1024)).toFixed(2);
-console.log(`\nAPK bereit: release/Kaefigknacker-${version}.apk (${sizeMb} MB)`);
-console.log(`SHA-256: ${sha}`);
+for (const output of outputs) {
+  fs.copyFileSync(output.source, output.target);
+  const buf = fs.readFileSync(output.target);
+  const sha = createHash('sha256').update(buf).digest('hex');
+  const sizeMb = (buf.length / (1024 * 1024)).toFixed(2);
+  console.log(`\n${output.label} bereit: release/${path.basename(output.target)} (${sizeMb} MB)`);
+  console.log(`SHA-256: ${sha}`);
+}

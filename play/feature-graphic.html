@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Käfigknacker – Feature Graphic (1024 × 500)</title>
+    <style>
+      @font-face {
+        font-family: 'Bricolage';
+        font-weight: 200 800;
+        src: url('../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2')
+          format('woff2-variations');
+      }
+      @font-face {
+        font-family: 'DM Sans';
+        font-weight: 100 1000;
+        src: url('../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2')
+          format('woff2-variations');
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 1024px;
+        height: 500px;
+        overflow: hidden;
+      }
+      body {
+        position: relative;
+        background: linear-gradient(135deg, #0c1011 0%, #090c0d 55%, #0b0f10 100%);
+        color: #eef3f1;
+        font-family: 'DM Sans', system-ui, sans-serif;
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(rgba(232, 240, 238, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(232, 240, 238, 0.04) 1px, transparent 1px);
+        background-size: 46px 46px;
+        mask-image: radial-gradient(700px 420px at 32% 45%, #000 20%, transparent 78%);
+      }
+      .glow {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(36px);
+      }
+      .glow--copper {
+        width: 520px;
+        height: 520px;
+        left: -90px;
+        top: -120px;
+        background: radial-gradient(closest-side, rgba(216, 125, 78, 0.42), transparent 72%);
+      }
+      .glow--teal {
+        width: 460px;
+        height: 460px;
+        right: -130px;
+        bottom: -190px;
+        background: radial-gradient(closest-side, rgba(111, 233, 214, 0.16), transparent 72%);
+      }
+      main {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 46px;
+        height: 100%;
+        padding: 0 74px;
+      }
+      .icon-wrap {
+        position: relative;
+        flex: none;
+        width: 226px;
+        height: 226px;
+      }
+      .icon-wrap::before {
+        content: '';
+        position: absolute;
+        inset: 12px;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(230, 149, 102, 0.45), transparent 72%);
+        filter: blur(20px);
+      }
+      .icon-wrap img {
+        position: relative;
+        display: block;
+        width: 226px;
+        height: 226px;
+        filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.55));
+      }
+      .copy {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        min-width: 0;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: #ffb786;
+        font-size: 13.5px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .eyebrow::before {
+        content: '';
+        width: 26px;
+        height: 2px;
+        border-radius: 2px;
+        background: #e69566;
+      }
+      h1 {
+        font-family: 'Bricolage', 'DM Sans', sans-serif;
+        font-size: 86px;
+        font-weight: 800;
+        line-height: 0.98;
+        letter-spacing: -0.035em;
+        color: #f6faf8;
+        text-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      }
+      .sub {
+        max-width: 540px;
+        margin-top: 2px;
+        color: #c4cecb;
+        font-size: 20.5px;
+        font-weight: 450;
+        line-height: 1.38;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-top: 8px;
+      }
+      .chips span {
+        padding: 7px 14px;
+        border: 1px solid rgba(230, 149, 102, 0.34);
+        border-radius: 999px;
+        background: rgba(230, 149, 102, 0.11);
+        color: #ffd4b5;
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="grid"></div>
+    <div class="glow glow--copper"></div>
+    <div class="glow glow--teal"></div>
+    <main>
+      <div class="icon-wrap"><img src="icon-512.png" alt="" /></div>
+      <div class="copy">
+        <span class="eyebrow">Igel im Käfig · Lösungsbegleiter</span>
+        <h1>Käfigknacker</h1>
+        <p class="sub">In 7 Zügen aus dem Käfig – mit 3D-Anleitung, Kamera-Scan und Handmodus.</p>
+        <div class="chips"><span>3D-Anleitung</span><span>Kamera-Scan</span><span>Offline</span></div>
+      </div>
+    </main>
+  </body>
+</html>

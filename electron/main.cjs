@@ -4,7 +4,8 @@
 // The built web app is served from a private, secure app:// scheme. That keeps
 // the camera API (getUserMedia) available and allows a strict Content-Security-Policy.
 
-const { app, BrowserWindow, Menu, dialog, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, protocol, session, shell, net } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,6 +15,9 @@ const APP_HOST = 'kaefigknacker';
 const APP_URL = `${APP_SCHEME}://${APP_HOST}/index.html`;
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const ICON_PATH = path.join(DIST_DIR, 'icons', 'icon-512.png');
+const RELEASES_URL = 'https://github.com/chaotiKKK/kaefigknacker/releases/latest';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/chaotiKKK/kaefigknacker/releases/latest';
+const UPDATE_FIRST_CHECK_MS = 4000;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -184,6 +188,236 @@ function showAboutDialog() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Automatic updates
+// ---------------------------------------------------------------------------
+
+// The portable EXE has no installation to replace, so it only offers a manual
+// check that points to the release page. The installed version updates itself
+// through electron-updater and the GitHub Releases feed (app-update.yml).
+const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+
+let updateCheckInProgress = false;
+let manualUpdateCheck = false;
+let readyUpdate = null;
+let updatePromptOpen = false;
+let restartRequested = false;
+let portableUpdateCheckInProgress = false;
+
+function showMessage(options) {
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : BrowserWindow.getFocusedWindow();
+  return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options);
+}
+
+function compareVersions(a, b) {
+  const pa = String(a).replace(/^v/u, '').split('.').map((part) => parseInt(part, 10) || 0);
+  const pb = String(b).replace(/^v/u, '').split('.').map((part) => parseInt(part, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i += 1) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+async function askToRestart(info) {
+  if (updatePromptOpen) return;
+  updatePromptOpen = true;
+  try {
+    const { response } = await showMessage({
+      type: 'info',
+      title: 'Update bereit',
+      message: `Käfigknacker ${info.version} ist bereit.`,
+      detail:
+        'Beim nächsten Beenden wird das Update installiert. Du kannst die App jetzt neu starten, um es sofort zu nutzen.',
+      buttons: ['Jetzt neu starten', 'Später'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response === 0) {
+      restartRequested = true;
+      autoUpdater.quitAndInstall(true, true);
+    }
+  } finally {
+    updatePromptOpen = false;
+  }
+}
+
+function reportUpdateError(error) {
+  console.error(
+    '[kaefigknacker] Update-Prüfung fehlgeschlagen:',
+    error instanceof Error ? error.message : String(error),
+  );
+  const wasManual = manualUpdateCheck;
+  const restartFailed = restartRequested;
+  manualUpdateCheck = false;
+  restartRequested = false;
+  updateCheckInProgress = false;
+  if (restartFailed) {
+    void showMessage({
+      type: 'warning',
+      title: 'Update nicht installiert',
+      message: 'Das Update konnte nicht installiert werden.',
+      detail: 'Bitte beende Käfigknacker und starte die App erneut. Beim nächsten Start wird das Update erneut geladen.',
+      buttons: ['OK'],
+      noLink: true,
+    });
+    return;
+  }
+  if (!wasManual) return;
+  void showMessage({
+    type: 'warning',
+    title: 'Update-Prüfung fehlgeschlagen',
+    message: 'Käfigknacker konnte nicht nach Updates suchen.',
+    detail: 'Prüfe deine Internetverbindung und versuche es später noch einmal. Die App funktioniert auch offline.',
+    buttons: ['OK'],
+    noLink: true,
+  });
+}
+
+async function checkPortableUpdate() {
+  if (portableUpdateCheckInProgress) return;
+  portableUpdateCheckInProgress = true;
+  try {
+    const response = await net.fetch(LATEST_RELEASE_API, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': `Kaefigknacker/${app.getVersion()}`,
+      },
+    });
+    if (!response.ok) throw new Error(`GitHub antwortet mit Status ${response.status}`);
+    const release = await response.json();
+    const latest = String(release?.tag_name || '').replace(/^v/u, '');
+    if (latest !== '' && compareVersions(latest, app.getVersion()) > 0) {
+      const { response: choice } = await showMessage({
+        type: 'info',
+        title: 'Neue Version verfügbar',
+        message: `Käfigknacker ${latest} ist verfügbar.`,
+        detail: `Du nutzt die portable Version ${app.getVersion()}. Sie aktualisiert sich nicht selbst. Auf der Release-Seite kannst du die neue Version herunterladen.`,
+        buttons: ['Release-Seite öffnen', 'Später'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (choice === 0) {
+        openExternal(typeof release?.html_url === 'string' ? release.html_url : RELEASES_URL);
+      }
+    } else {
+      await showMessage({
+        type: 'info',
+        title: 'Keine Updates',
+        message: `Käfigknacker ${app.getVersion()} ist aktuell.`,
+        detail: 'Du nutzt bereits die neueste Version.',
+        buttons: ['OK'],
+        noLink: true,
+      });
+    }
+  } catch (error) {
+    console.error(
+      '[kaefigknacker] Update-Prüfung fehlgeschlagen:',
+      error instanceof Error ? error.message : String(error),
+    );
+    await showMessage({
+      type: 'warning',
+      title: 'Update-Prüfung fehlgeschlagen',
+      message: 'Käfigknacker konnte nicht nach Updates suchen.',
+      detail: 'Prüfe deine Internetverbindung und versuche es später noch einmal. Die App funktioniert auch offline.',
+      buttons: ['OK'],
+      noLink: true,
+    });
+  } finally {
+    portableUpdateCheckInProgress = false;
+  }
+}
+
+async function checkForUpdates(manual) {
+  if (!app.isPackaged) {
+    if (manual) {
+      await showMessage({
+        type: 'info',
+        title: 'Entwicklungsversion',
+        message: 'Updates sind nur in der installierten App aktiv.',
+        detail: `Die Update-Prüfung nutzt die veröffentlichten Versionen auf GitHub: ${RELEASES_URL}`,
+        buttons: ['OK'],
+        noLink: true,
+      });
+    }
+    return;
+  }
+
+  if (isPortable) {
+    await checkPortableUpdate();
+    return;
+  }
+
+  if (readyUpdate) {
+    if (manual) await askToRestart(readyUpdate);
+    return;
+  }
+
+  if (updateCheckInProgress) {
+    if (manual) {
+      await showMessage({
+        type: 'info',
+        title: 'Update-Prüfung',
+        message: 'Käfigknacker prüft bereits auf Updates.',
+        detail: 'Bitte warte einen Moment.',
+        buttons: ['OK'],
+        noLink: true,
+      });
+    }
+    return;
+  }
+
+  updateCheckInProgress = true;
+  manualUpdateCheck = Boolean(manual);
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    reportUpdateError(error);
+  }
+}
+
+function setupInstalledUpdater() {
+  if (!app.isPackaged || isPortable) return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('error', (error) => reportUpdateError(error));
+
+  autoUpdater.on('update-not-available', () => {
+    const wasManual = manualUpdateCheck;
+    manualUpdateCheck = false;
+    updateCheckInProgress = false;
+    if (!wasManual) return;
+    void showMessage({
+      type: 'info',
+      title: 'Keine Updates',
+      message: `Käfigknacker ${app.getVersion()} ist aktuell.`,
+      detail: 'Du nutzt bereits die neueste Version.',
+      buttons: ['OK'],
+      noLink: true,
+    });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    console.log(`[kaefigknacker] Update ${info.version} wird geladen …`);
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    manualUpdateCheck = false;
+    updateCheckInProgress = false;
+    readyUpdate = info;
+    void askToRestart(info);
+  });
+
+  const timer = setTimeout(() => {
+    void checkForUpdates(false);
+  }, UPDATE_FIRST_CHECK_MS);
+  timer.unref?.();
+}
+
 function buildAppMenu() {
   const template = [
     {
@@ -207,7 +441,11 @@ function buildAppMenu() {
     },
     {
       label: 'Hilfe',
-      submenu: [{ label: 'Über Käfigknacker', click: () => showAboutDialog() }],
+      submenu: [
+        { label: 'Nach Updates suchen…', click: () => void checkForUpdates(true) },
+        { type: 'separator' },
+        { label: 'Über Käfigknacker', click: () => showAboutDialog() },
+      ],
     },
   ];
   return Menu.buildFromTemplate(template);
@@ -283,6 +521,7 @@ if (!hasSingleInstanceLock) {
     lockDownPermissions(session.defaultSession);
     Menu.setApplicationMenu(buildAppMenu());
     createMainWindow();
+    setupInstalledUpdater();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
